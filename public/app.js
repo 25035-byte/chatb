@@ -49,7 +49,7 @@
     index: 0,
     total: 5,
     answers: {},
-    sessionId: null,
+    questions: [],
     waiting: false,
     questionStart: 0,
     timings: []
@@ -144,7 +144,7 @@
   async function start() {
     messagesEl.innerHTML = '';
     try { sessionStorage.removeItem('chatb:result'); } catch (e) {}
-    state = { index: 0, total: 5, answers: {}, sessionId: null, waiting: false, questionStart: 0, timings: [] };
+    state = { index: 0, total: 5, answers: {}, questions: [], waiting: false, questionStart: 0, timings: [] };
     setProgress(0, 5);
     applyStaticLang();
     setWaiting(true);
@@ -153,7 +153,7 @@
       const data = await res.json();
       state.total = data.total || 5;
       state.index = data.index || 0;
-      state.sessionId = data.sessionId || null;
+      state.questions = Array.isArray(data.questions) ? data.questions : [];
       setProgress(0, state.total);
       applyStaticLang();
       await botSay(data.message, 600);
@@ -181,7 +181,7 @@
 
     const avgResponseMs = Math.round(state.timings.reduce((a, b) => a + b, 0) / state.timings.length);
     const payload = {
-      sessionId: state.sessionId,
+      questions: state.questions,
       index: state.index,
       answer: text,
       answers: state.answers,

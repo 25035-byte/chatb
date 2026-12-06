@@ -1,7 +1,6 @@
 ﻿const express = require("express");
 const path = require("path");
 const fs = require("fs");
-const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -342,35 +341,16 @@ Respond ONLY with valid JSON in this exact shape:
   }
 }
 
-const sessions = new Map();
-const SESSION_TTL = 60 * 60 * 1000;
-
-function cleanupSessions() {
-  const now = Date.now();
-  for (const [id, s] of sessions) {
-    if (now - s.createdAt > SESSION_TTL) sessions.delete(id);
-  }
-}
-
 app.get("/api/start", async (req, res) => {
   const lang = normLang(req.query.lang);
   const dict = I18N[lang];
-  cleanupSessions();
-
   const { questions, source } = await generateQuestions(lang);
-  const sessionId = crypto.randomUUID();
-  sessions.set(sessionId, {
-    questions,
-    answers: {},
-    lang,
-    createdAt: Date.now()
-  });
 
   res.json({
-    sessionId,
     lang,
     source,
     message: dict.start,
+    questions,
     question: questions[0],
     total: questions.length,
     index: 0
@@ -378,29 +358,26 @@ app.get("/api/start", async (req, res) => {
 });
 
 app.post("/api/answer", async (req, res) => {
-  const { sessionId, index, answer, meta } = req.body || {};
-  const session = sessions.get(sessionId);
-  if (!session) {
-    return res.status(400).json({ error: "Invalid or expired session" });
+  const { questions, index, answer, answers, meta, lang } = req.body || {};
+  const l = normLang(lang);
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return res.status(400).json({ error: "Invalid questions" });
   }
 
-  const { questions, lang } = session;
   const i = typeof index === "number" ? index : 0;
   const current = questions[i];
-  if (!current) return res.status(400).json({ error: "Invalid index" });
+  if (!current || !current.key) return res.status(400).json({ error: "Invalid index" });
 
-  session.answers[current.key] = String(answer || "");
+  const nextAnswers = { ...(answers || {}), [current.key]: String(answer || "") };
   const nextIndex = i + 1;
 
   if (nextIndex >= questions.length) {
-    const result = await getResult(session.answers, meta || {}, lang);
-    const payloadAnswers = { ...session.answers };
-    sessions.delete(sessionId);
+    const result = await getResult(nextAnswers, meta || {}, l);
     return res.json({
       done: true,
       result,
-      closing: closingFor(result.verdict, lang),
-      answers: payloadAnswers
+      closing: closingFor(result.verdict, l),
+      answers: nextAnswers
     });
   }
 
@@ -409,7 +386,7 @@ app.post("/api/answer", async (req, res) => {
     question: questions[nextIndex],
     index: nextIndex,
     total: questions.length,
-    answers: { ...session.answers }
+    answers: nextAnswers
   });
 });
 
@@ -424,9 +401,13 @@ app.get("/api/status", (req, res) => {
   res.json({ ai: Boolean(GEMINI_API_KEY), model: GEMINI_MODEL });
 });
 
-app.listen(PORT, () => {
-  console.log(`chatb running on http://localhost:${PORT}`);
-  console.log(GEMINI_API_KEY
-    ? `Gemini AI enabled (model: ${GEMINI_MODEL})`
-    : "Gemini key not set — using local scoring. Set GEMINI_API_KEY or create gemini.key");
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`chatb running on http://localhost:${PORT}`);
+    console.log(GEMINI_API_KEY
+      ? `Gemini AI enabled (model: ${GEMINI_MODEL})`
+      : "Gemini key not set — using local scoring. Set GEMINI_API_KEY or create gemini.key");
+  });
+}
+
+module.exports = app;

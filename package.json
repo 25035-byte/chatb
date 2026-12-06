@@ -1,11 +1,14 @@
 ﻿{
-  "name": "human-chatbot",
+  "name": "chatb",
   "version": "1.0.0",
   "private": true,
-  "description": "Chatbot qui determine si vous etes humain",
+  "description": "chatb - assistant conversationnel avec Gemini (questions + resultat)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "express": "^4.21.2"

@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const messagesEl = document.getElementById('messages');
   const inputEl = document.getElementById('userInput');
   const sendBtn = document.getElementById('sendBtn');
